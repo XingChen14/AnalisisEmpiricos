@@ -32,96 +32,95 @@ public class AnalisisEmpiricoAlgoritmos {
     }
 
     public static void main(String[] args) {
-        // Crear series de datos para la gráfica general
-        XYSeries iterativa = new XYSeries("Iterativa");   
-        XYSeries gauss = new XYSeries("Gauss");
-        XYSeries recursiva = new XYSeries("Recursiva");   
+        // Crear series de datos para el tiempo de ejecución
+        XYSeries tiempoIterativa = new XYSeries("Iterativa");   
+        XYSeries tiempoGauss = new XYSeries("Gauss");
+        XYSeries tiempoRecursiva = new XYSeries("Recursiva");   
 
-        // Crear series para gráficas individuales
-        XYSeries soloIterativa = new XYSeries("Iterativa");
-        XYSeries soloGauss = new XYSeries("Gauss");
-        XYSeries soloRecursiva = new XYSeries("Recursiva");
+        // Probar con diferentes valores de n - desde 100 hasta 100,000,000
+        // Para la recursiva usamos valores más pequeños para evitar StackOverflow
+        int[] valoresN = {100, 500, 1000, 5000, 10000, 50000, 100000, 500000, 1000000, 
+                          5000000, 10000000, 50000000, 100000000};
+        
+        System.out.println("=== ANÁLISIS EMPÍRICO DE ALGORITMOS DE SUMATORIA ===");
+        System.out.println("n | Iterativa (μs) | Gauss (μs) | Recursiva (μs)");
+        System.out.println("---------------------------------------------------");
+        
+        for (int n : valoresN) {
+            System.out.print("n=" + n + " | ");
 
-        // Probar desde 0 hasta 10
-        for (int n = 100; n <= 100000000; n++) {
+            // Medir tiempo para sumatoria iterativa
+            long inicio = System.nanoTime();
             long resultadoIterativa = sumatoriaIterativa(n);
+            long fin = System.nanoTime();
+            long tiempoNanoIterativa = fin - inicio;
+            double tiempoMicroIterativa = tiempoNanoIterativa / 1000.0;
+            tiempoIterativa.add(n, tiempoMicroIterativa);
+            System.out.print("Iter: " + String.format("%.2f", tiempoMicroIterativa) + " μs | ");
+
+            // Medir tiempo para sumatoria Gauss
+            inicio = System.nanoTime();
             long resultadoGauss = sumatoriaGauss(n);
-            long resultadoRecursiva = sumatoriaRecursiva(n);
+            fin = System.nanoTime();
+            long tiempoNanoGauss = fin - inicio;
+            double tiempoMicroGauss = tiempoNanoGauss / 1000.0;
+            tiempoGauss.add(n, tiempoMicroGauss);
+            System.out.print("Gauss: " + String.format("%.2f", tiempoMicroGauss) + " μs | ");
 
-            // Agregar a la gráfica general
-            iterativa.add(n, resultadoIterativa);      
-            gauss.add(n, resultadoGauss);
-            recursiva.add(n, resultadoRecursiva);      
+            // Variables para la recursiva
+            double tiempoMicroRecursiva = 0;
+            long resultadoRecursiva = 0;
+            boolean recursivaEjecutada = false;
 
-            // Agregar a gráficas individuales
-            soloIterativa.add(n, resultadoIterativa);
-            soloGauss.add(n, resultadoGauss);
-            soloRecursiva.add(n, resultadoRecursiva);
+            // Medir tiempo para sumatoria recursiva (solo para n pequeños)
+            if (n <= 10000) { // Limitar para evitar StackOverflow
+                try {
+                    inicio = System.nanoTime();
+                    resultadoRecursiva = sumatoriaRecursiva(n);
+                    fin = System.nanoTime();
+                    long tiempoNanoRecursiva = fin - inicio;
+                    tiempoMicroRecursiva = tiempoNanoRecursiva / 1000.0;
+                    tiempoRecursiva.add(n, tiempoMicroRecursiva);
+                    recursivaEjecutada = true;
+                    System.out.print("Rec: " + String.format("%.2f", tiempoMicroRecursiva) + " μs");
+                } catch (StackOverflowError e) {
+                    System.out.print("Rec: StackOverflow");
+                }
+            } else {
+                System.out.print("Rec: No medido");
+            }
             
-            /*
-            System.out.println("n=" + n +
-                " Iterativa=" + resultadoIterativa +   
-                " Gauss=" + resultadoGauss +
-                " Recursiva=" + resultadoRecursiva); 
-                */  
+            System.out.println();
+            
+            // Verificar que todos los algoritmos den el mismo resultado (para n pequeños)
+            if (n <= 10000 && recursivaEjecutada) {
+                if (resultadoIterativa != resultadoGauss || resultadoIterativa != resultadoRecursiva) {
+                    System.err.println("ERROR: Los resultados no coinciden para n=" + n);
+                }
+            }
         }
         
-        // Gráfica Sumatoria Iterativa
-        XYSeriesCollection datasetIterativa = new XYSeriesCollection();
-        datasetIterativa.addSeries(soloIterativa);
+        // Crear gráficas individuales para cada algoritmo
+        crearGraficaIndividual(tiempoIterativa, "Sumatoria Iterativa", "iterativa");
+        crearGraficaIndividual(tiempoGauss, "Sumatoria de Gauss", "gauss");
+        crearGraficaIndividual(tiempoRecursiva, "Sumatoria Recursiva", "recursiva");
+    }
+    
+    private static void crearGraficaIndividual(XYSeries serie, String titulo, String tipo) {
+        XYSeriesCollection dataset = new XYSeriesCollection();
+        dataset.addSeries(serie);
 
-        JFreeChart chartIterativa = ChartFactory.createXYLineChart(
-            "Sumatoria Iterativa",
+        JFreeChart chart = ChartFactory.createXYLineChart(
+            "Tiempo de Ejecución - " + titulo,
             "Valor de n", 
-            "Resultado",
-            datasetIterativa, 
+            "Tiempo (microsegundos)",
+            dataset, 
             PlotOrientation.VERTICAL,
-            true, false, false
+            true, true, false
         );
 
-        // Gráfica Sumatoria Gauss
-        XYSeriesCollection datasetGauss = new XYSeriesCollection();
-        datasetGauss.addSeries(soloGauss);
-
-        JFreeChart chartGauss = ChartFactory.createXYLineChart(
-            "Sumatoria Gauss",
-            "Valor de n", 
-            "Resultado",
-            datasetGauss, 
-            PlotOrientation.VERTICAL,
-            true, false, false
-        );
-
-        // Gráfica Sumatoria Recursiva
-        XYSeriesCollection datasetRecursiva = new XYSeriesCollection();
-        datasetRecursiva.addSeries(soloRecursiva);
-
-        JFreeChart chartRecursiva = ChartFactory.createXYLineChart(
-            "Sumatoria Recursiva",
-            "Valor de n", 
-            "Resultado",
-            datasetRecursiva, 
-            PlotOrientation.VERTICAL,
-            true, false, false
-        );
-
-        // ===== MOSTRAR TODAS LAS GRÁFICAS =====
-        // Gráfica Iterativa
-        ChartFrame frameIterativa = new ChartFrame("Sumatoria Iterativa", chartIterativa);
-        frameIterativa.setSize(400, 300);
-        frameIterativa.setLocation(50, 50);
-        frameIterativa.setVisible(true);
-
-        // Gráfica Gauss
-        ChartFrame frameGauss = new ChartFrame("Sumatoria Gauss", chartGauss);
-        frameGauss.setSize(400, 300);
-        frameGauss.setLocation(500, 50);
-        frameGauss.setVisible(true);
-
-        // Gráfica Recursiva
-        ChartFrame frameRecursiva = new ChartFrame("Sumatoria Recursiva", chartRecursiva);
-        frameRecursiva.setSize(400, 300);
-        frameRecursiva.setLocation(950, 50);
-        frameRecursiva.setVisible(true);
+        ChartFrame frame = new ChartFrame(titulo, chart);
+        frame.setSize(500, 300);
+        frame.setVisible(true);
     }
 }
